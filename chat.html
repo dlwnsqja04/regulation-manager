@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>규정 챗봇</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f4f5f7, #121316);
+    --card: light-dark(#ffffff, #1c1d22);
+    --text: light-dark(#1d1f24, #e8e9ec);
+    --muted: light-dark(#6b7080, #9a9fae);
+    --line: light-dark(#e2e4e9, #2c2e35);
+    --accent: light-dark(#2f5bea, #6b8cff);
+    --accent-text: #ffffff;
+    --bot: light-dark(#eef1f6, #24262d);
+    --danger: light-dark(#c62f2f, #ff7070);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Noto Sans KR", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px; height: 100%; display: flex; flex-direction: column; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  label { display: block; font-size: .9rem; font-weight: 500; margin: 14px 0 6px; }
+  input, textarea {
+    width: 100%; font: inherit; color: inherit; background: transparent;
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button {
+    font: inherit; font-weight: 500; border: 1px solid var(--line); background: transparent;
+    color: inherit; border-radius: 8px; padding: 8px 16px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button:disabled { opacity: .6; cursor: default; }
+  a { color: var(--accent); }
+  .login { max-width: 380px; margin: 40px auto 0; width: 100%; }
+  .login button { width: 100%; margin-top: 20px; padding: 11px; }
+  .msg { font-size: .9rem; margin-top: 12px; min-height: 1.4em; color: var(--danger); }
+
+  /* 채팅 화면 */
+  #appView { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .who { font-weight: 700; }
+  .who small { display: block; font-weight: 400; color: var(--muted); }
+  .topbar nav { display: flex; gap: 8px; align-items: center; }
+  .chat {
+    flex: 1; min-height: 240px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px; padding: 20px;
+  }
+  .bubble { max-width: 85%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; }
+  .bubble.user { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-bottom-right-radius: 4px; }
+  .bubble.bot { align-self: flex-start; background: var(--bot); border-bottom-left-radius: 4px; }
+  .bubble.error { align-self: flex-start; color: var(--danger); background: transparent; border: 1px solid var(--line); }
+  .bubble.typing { color: var(--muted); }
+  .sources { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag {
+    font-size: .78rem; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--muted); background: var(--card);
+  }
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+  .suggest button { font-size: .88rem; padding: 6px 12px; border-radius: 999px; }
+  .composer { display: flex; gap: 8px; margin-top: 12px; }
+  .composer textarea { resize: none; height: 46px; min-height: 46px; }
+  .composer button { flex-shrink: 0; padding: 0 20px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 로그인 화면 -->
+  <section id="loginView" hidden>
+    <div class="login">
+      <h1>규정 챗봇</h1>
+      <p class="sub">담당자 계정으로 로그인하면 담당 규정에 대해 물어볼 수 있습니다.</p>
+      <form id="loginForm" class="card">
+        <label for="email">이메일</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">비밀번호</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button class="primary" type="submit" id="loginBtn">로그인</button>
+        <div class="msg" id="loginMsg"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 채팅 화면 -->
+  <section id="appView" hidden>
+    <div class="topbar">
+      <div class="who" id="who"></div>
+      <nav>
+        <a href="index.html">규정 관리</a>
+        <button id="logoutBtn" type="button">로그아웃</button>
+      </nav>
+    </div>
+    <h1>규정 챗봇</h1>
+    <p class="sub">담당 규정을 근거로 답변합니다. 답변 아래에 근거 규정이 표시됩니다.</p>
+    <div class="card chat" id="chat" aria-live="polite"></div>
+    <form class="composer" id="composer">
+      <textarea id="question" placeholder="규정에 대해 물어보세요 (Enter 전송, Shift+Enter 줄바꿈)" maxlength="1000" required></textarea>
+      <button class="primary" type="submit" id="sendBtn">전송</button>
+    </form>
+  </section>
+
+</div>
+
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+  // 공개용(publishable) 키: 브라우저에 노출해도 되는 키이며, 접근 제어는 RLS 정책이 담당합니다.
+  const SUPABASE_URL = "https://rnxbawdtxtkjyubybpex.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_VnrKkM3rRFFiT3COG_xhig_6vgvrLfG";
+  const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // 담당 분야별 예시 질문
+  const SUGGESTIONS = {
+    "보안규정": ["비밀번호는 몇 자 이상이어야 하나요?", "USB를 사용하려면 어떻게 하나요?", "개인정보는 언제 파기하나요?"],
+    "인사규정": ["휴가는 언제까지 신청해야 하나요?", "수습기간은 얼마나 되나요?", "승진 대상자는 어떻게 정하나요?"],
+    "행정규정": ["출장비 정산은 언제까지 하나요?", "비품을 사려면 누구 승인이 필요한가요?", "보존기간이 지난 문서는 어떻게 하나요?"],
+  };
+
+  const $ = (id) => document.getElementById(id);
+  let history = [];   // Gemini에 넘길 대화 기록 [{ role: "user"|"model", text }]
+  let busy = false;
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+
+  // ===== 로그인 / 로그아웃 =====
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("loginBtn").disabled = true;
+    $("loginMsg").textContent = "";
+    const { error } = await sb.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("password").value,
+    });
+    $("loginBtn").disabled = false;
+    if (error) {
+      $("loginMsg").textContent = error.message.includes("Invalid login credentials")
+        ? "이메일 또는 비밀번호가 올바르지 않습니다."
+        : "로그인에 실패했습니다: " + error.message;
+    }
+  });
+
+  $("logoutBtn").addEventListener("click", () => sb.auth.signOut());
+
+  let currentUserId = null;
+  sb.auth.onAuthStateChange((_event, session) => {
+    setTimeout(() => render(session), 0);
+  });
+
+  async function render(session) {
+    if (!session) {
+      currentUserId = null;
+      history = [];
+      $("chat").innerHTML = "";
+      $("appView").hidden = true;
+      $("loginView").hidden = false;
+      $("password").value = "";
+      return;
+    }
+    $("loginView").hidden = true;
+    $("appView").hidden = false;
+    if (currentUserId === session.user.id) return;   // 토큰 갱신 등으로 다시 불린 경우
+    currentUserId = session.user.id;
+
+    const user = session.user;
+    const name = user.user_metadata?.display_name || user.user_metadata?.name || "담당자";
+    $("who").innerHTML = `${esc(name)}<small>${esc(user.email)}</small>`;
+
+    // 담당 분야를 확인해 인사말과 예시 질문을 보여 줍니다.
+    const { data } = await sb.from("data").select("category:category_id ( title )");
+    const cats = [...new Set((data ?? []).map((r) => r.category?.title).filter(Boolean))];
+    history = [];
+    $("chat").innerHTML = "";
+    addBot(`안녕하세요, ${name}님. ${cats.length ? cats.join(", ") + "에 대해" : "규정에 대해"} 궁금한 점을 물어보세요.`);
+    const qs = cats.flatMap((c) => SUGGESTIONS[c] ?? []);
+    if (qs.length) {
+      const box = document.createElement("div");
+      box.className = "suggest";
+      box.innerHTML = qs.map((q) => `<button type="button">${esc(q)}</button>`).join("");
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (b) ask(b.textContent);
+      });
+      $("chat").appendChild(box);
+    }
+    $("question").focus();
+  }
+
+  // ===== 채팅 =====
+  function addBubble(cls, html) {
+    const el = document.createElement("div");
+    el.className = "bubble " + cls;
+    el.innerHTML = html;
+    $("chat").appendChild(el);
+    $("chat").scrollTop = $("chat").scrollHeight;
+    return el;
+  }
+  const addBot = (text, sources = []) => addBubble("bot",
+    esc(text) + (sources.length
+      ? `<div class="sources">${sources.map((s) => `<span class="tag">근거: ${esc(s.title)}</span>`).join("")}</div>`
+      : ""));
+
+  async function ask(question) {
+    question = question.trim();
+    if (!question || busy) return;
+    busy = true;
+    $("sendBtn").disabled = true;
+    $("question").value = "";
+    $("chat").querySelector(".suggest")?.remove();
+
+    addBubble("user", esc(question));
+    const typing = addBubble("bot typing", "답변을 찾는 중…");
+
+    const { data, error } = await sb.functions.invoke("chat", { body: { question, history } });
+    typing.remove();
+
+    if (error) {
+      let detail = error.message;
+      try { detail = (await error.context.json()).error ?? detail; } catch {}
+      addBubble("error", esc("오류: " + detail));
+    } else {
+      addBot(data.answer, data.sources);
+      history.push({ role: "user", text: question }, { role: "model", text: data.answer });
+      history = history.slice(-6);
+    }
+    busy = false;
+    $("sendBtn").disabled = false;
+    $("question").focus();
+  }
+
+  $("composer").addEventListener("submit", (e) => {
+    e.preventDefault();
+    ask($("question").value);
+  });
+  $("question").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      ask($("question").value);
+    }
+  });
+</script>
+</body>
+</html>
